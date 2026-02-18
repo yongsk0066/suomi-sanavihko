@@ -1,12 +1,7 @@
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { config } from "./config.js";
-import {
-  getWordsForExport,
-  getWordOccurrences,
-  markWordsExported,
-  type WordRow,
-} from "./db.js";
+import { getAllWords, getWordOccurrences, type WordRow } from "./db.js";
 
 export interface VocabEntry {
   fi: string;
@@ -23,10 +18,6 @@ export interface VocabEntry {
 
 const vocabJsonPath = () => join(config.vocabPath, "vocabulary.json");
 
-function todayStr(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 function wordToVocabEntry(w: WordRow): VocabEntry {
   const occs = getWordOccurrences(w.id);
   const example = occs.length > 0 ? occs[0].sentence : "";
@@ -36,7 +27,6 @@ function wordToVocabEntry(w: WordRow): VocabEntry {
   } catch {
     tags = [];
   }
-  if (!tags.includes("news")) tags.push("news");
 
   return {
     fi: w.fi,
@@ -45,81 +35,42 @@ function wordToVocabEntry(w: WordRow): VocabEntry {
     ko: w.ko,
     pos: w.pos,
     example,
-    lesson: "",
+    lesson: w.lesson,
     tags,
-    added: todayStr(),
-    notes: "source: YLE News",
+    added: w.added || w.first_seen,
+    notes: w.notes,
   };
 }
 
-export function getExistingVocab(): VocabEntry[] {
-  const path = vocabJsonPath();
-  if (!existsSync(path)) return [];
-  return JSON.parse(readFileSync(path, "utf-8"));
-}
-
-export function getExistingWords(): Set<string> {
-  return new Set(getExistingVocab().map((e) => e.fi.toLowerCase()));
-}
-
-export function buildExportEntries(): {
-  entries: VocabEntry[];
-  words: WordRow[];
-} {
-  const words = getWordsForExport();
-  const entries = words.map(wordToVocabEntry);
-  return { entries, words };
-}
-
 /**
- * Export unexported words to vocabulary.json.
- * Dedup is already done at import time, so export just does simple exact-match
- * to avoid re-adding words that were exported in a previous session.
+ * Full dump: export ALL words from DB to vocabulary.json.
+ * DB is the Single Source of Truth — vocabulary.json is a derivative.
  */
 export function exportToVocab(dryRun: boolean): {
-  exported: VocabEntry[];
-  skipped: number;
+  entries: VocabEntry[];
   total: number;
   path: string;
 } {
-  const { entries, words } = buildExportEntries();
+  const words = getAllWords();
   const path = vocabJsonPath();
 
-  if (entries.length === 0) {
-    return { exported: [], skipped: 0, total: 0, path };
+  if (words.length === 0) {
+    return { entries: [], total: 0, path };
   }
 
-  // Simple exact-match dedup (Voikko dedup already done at import time)
-  const existing = getExistingVocab();
-  const existingSet = new Set(existing.map((e) => e.fi.toLowerCase()));
-  const newEntries = entries.filter(
-    (e) => !existingSet.has(e.fi.toLowerCase()),
-  );
-  const skipped = entries.length - newEntries.length;
+  const entries = words.map(wordToVocabEntry);
 
-  if (dryRun || newEntries.length === 0) {
-    return { exported: newEntries, skipped, total: existing.length, path };
+  if (!dryRun) {
+    // Write vocabulary.json
+    writeFileSync(path, JSON.stringify(entries, null, 2) + "\n");
+
+    // Write vocabulary.js (viewer wrapper)
+    const jsPath = join(config.vocabPath, "vocabulary.js");
+    writeFileSync(
+      jsPath,
+      `const VOCAB_DATA = ${JSON.stringify(entries, null, 2)};\n`,
+    );
   }
 
-  // Merge, sort alphabetically
-  const merged = [...existing, ...newEntries].sort((a, b) =>
-    a.fi.localeCompare(b.fi, "fi"),
-  );
-
-  // Write vocabulary.json
-  writeFileSync(path, JSON.stringify(merged, null, 2) + "\n");
-
-  // Write vocabulary.js (viewer wrapper)
-  const jsPath = join(config.vocabPath, "vocabulary.js");
-  writeFileSync(
-    jsPath,
-    `const VOCAB_DATA = ${JSON.stringify(merged, null, 2)};\n`,
-  );
-
-  // Mark as exported in DB
-  const exportedFi = new Set(newEntries.map((e) => e.fi.toLowerCase()));
-  const exportedIds = words.filter((w) => exportedFi.has(w.fi)).map((w) => w.id);
-  markWordsExported(exportedIds);
-
-  return { exported: newEntries, skipped, total: merged.length, path };
+  return { entries, total: entries.length, path };
 }

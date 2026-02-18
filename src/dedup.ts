@@ -1,9 +1,8 @@
 import { execSync } from "node:child_process";
-import { writeFileSync, readFileSync, unlinkSync } from "node:fs";
+import { writeFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { PROJECT_ROOT, TMP_DIR, config } from "./config.js";
+import { PROJECT_ROOT, TMP_DIR } from "./config.js";
 import { getAllWordsFi, type WordInput } from "./db.js";
-import { getExistingVocab } from "./export.js";
 
 export interface DedupResult {
   clean: WordInput[];
@@ -17,24 +16,11 @@ export interface DedupResult {
 const DEDUP_SCRIPT = join(PROJECT_ROOT, "scripts", "dedup.py");
 
 /**
- * Build reference word list: vocabulary.json + DB words combined.
+ * Build reference word list from DB (Single Source of Truth).
  * Returns array of {fi: "..."} objects for the dedup script.
  */
 function buildReference(): Array<{ fi: string }> {
-  const vocabWords = getExistingVocab().map((e) => ({ fi: e.fi }));
-  const dbWords = getAllWordsFi().map((fi) => ({ fi }));
-
-  // Combine and deduplicate
-  const seen = new Set<string>();
-  const combined: Array<{ fi: string }> = [];
-  for (const w of [...vocabWords, ...dbWords]) {
-    const key = w.fi.toLowerCase();
-    if (!seen.has(key)) {
-      seen.add(key);
-      combined.push(w);
-    }
-  }
-  return combined;
+  return getAllWordsFi().map((fi) => ({ fi }));
 }
 
 /**
