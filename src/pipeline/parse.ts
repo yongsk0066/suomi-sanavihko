@@ -1,17 +1,6 @@
 import { readFileSync } from "node:fs";
 import { extname } from "node:path";
-
-export interface RawWord {
-  fi: string;
-  en?: string;
-  ko?: string;
-  ko_pron?: string;
-  pos?: string;
-  example?: string;
-  tags?: string[];
-  lesson?: string;
-  notes?: string;
-}
+import type { RawWord } from "../types.js";
 
 // Header aliases: alternative column names → canonical field names
 const HEADER_ALIASES: Record<string, string> = {

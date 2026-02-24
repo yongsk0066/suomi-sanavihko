@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import type { RawWord } from "./parse.js";
+import type { RawWord } from "../types.js";
 
 const BATCH_SIZE = Number(process.env.VOCAB_BATCH_SIZE) || 50;
 const MAX_CONCURRENCY = 4;

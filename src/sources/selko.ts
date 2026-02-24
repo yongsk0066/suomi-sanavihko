@@ -1,36 +1,33 @@
 /**
- * Selkouutiset (simplified Finnish news) fetcher and parser.
+ * Selkouutiset (simplified Finnish news) source.
  * Scrapes yle.fi/selkouutiset — no API key required.
  */
 
-export interface SelkoArticleMeta {
-  contentId: string; // "74-20210834"
+import type { CollectedArticle } from "../types.js";
+import type { ArticleSource, SourceOptions } from "./types.js";
+
+// ── Types ────────────────────────────────────────────────
+
+interface SelkoArticleMeta {
+  contentId: string;
   url: string;
   headline: string;
   publishedAt: string;
 }
 
 interface ContentBlock {
-  type: string; // "heading" | "text" | "video" | "image" | ...
+  type: string;
   level?: number;
   text?: string;
 }
 
-export interface SelkoStory {
-  page: number; // numeric part of contentId
-  subpage: number; // story index (1-based)
-  category: string; // level-2 heading (story topic)
-  title: string; // broadcast headline
-  body: string; // story body text
-}
+// ── Rate Limiting ────────────────────────────────────────
 
-const ARCHIVE_URL = "https://yle.fi/selkouutiset/kaikki-lahetykset";
 const THROTTLE_MS = 500;
-
 let lastFetch = 0;
+
 async function throttledFetch(url: string): Promise<string> {
-  const now = Date.now();
-  const wait = THROTTLE_MS - (now - lastFetch);
+  const wait = THROTTLE_MS - (Date.now() - lastFetch);
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   lastFetch = Date.now();
 
@@ -39,21 +36,19 @@ async function throttledFetch(url: string): Promise<string> {
   return res.text();
 }
 
-/**
- * Extract window.__INITIAL__STATE__ JSON from YLE HTML page.
- */
+// ── HTML State Extraction ────────────────────────────────
+
 function extractInitialState(html: string): unknown {
   const m = html.match(/__INITIAL__STATE__=(\{.+?\})\s*;?\s*<\/script>/s);
   if (!m) throw new Error("Could not find __INITIAL__STATE__ in HTML");
   return JSON.parse(m[1]);
 }
 
-/**
- * Fetch recent Selkouutiset broadcast listing from archive page.
- */
-export async function fetchArchive(
-  limit: number = 5,
-): Promise<SelkoArticleMeta[]> {
+// ── Archive Fetching ─────────────────────────────────────
+
+const ARCHIVE_URL = "https://yle.fi/selkouutiset/kaikki-lahetykset";
+
+async function fetchArchive(limit: number): Promise<SelkoArticleMeta[]> {
   const html = await throttledFetch(ARCHIVE_URL);
   const state = extractInitialState(html) as {
     pageData?: {
@@ -81,16 +76,11 @@ export async function fetchArchive(
     }
   }
 
-  // Archive page may have limited items due to SSR.
-  // If we got fewer than requested, try crawling individual article pages
-  // to find more via their "related" links.
   if (articles.length >= limit) return articles.slice(0, limit);
 
-  // If archive gave us at least one, fetch the latest article to find more
   if (articles.length > 0) {
-    const latest = articles[0];
     const moreArticles = await crawlFromArticle(
-      latest.url,
+      articles[0].url,
       limit - articles.length,
     );
     const seen = new Set(articles.map((a) => a.contentId));
@@ -105,9 +95,6 @@ export async function fetchArchive(
   return articles.slice(0, limit);
 }
 
-/**
- * Crawl linked articles from a single article page to discover more broadcasts.
- */
 async function crawlFromArticle(
   startUrl: string,
   needed: number,
@@ -119,14 +106,7 @@ async function crawlFromArticle(
     try {
       const html = await throttledFetch(url);
       const state = extractInitialState(html) as {
-        page?: { article?: { content?: ContentBlock[] } };
         pageData?: {
-          article?: {
-            content?: ContentBlock[];
-            headline?: { full?: string };
-            datePublished?: string;
-            url?: { full?: string };
-          };
           sidebarLayout?: Array<{
             children?: Array<{
               contentId?: string;
@@ -138,7 +118,6 @@ async function crawlFromArticle(
         };
       };
 
-      // Look in sidebar for related articles
       for (const section of state.pageData?.sidebarLayout || []) {
         for (const child of section.children || []) {
           if (!child.url?.includes("/a/74-")) continue;
@@ -152,7 +131,6 @@ async function crawlFromArticle(
       }
 
       if (found.length >= needed) break;
-      // Try next found article
       if (found.length > 0) {
         url = found[found.length - 1].url;
       } else {
@@ -166,13 +144,11 @@ async function crawlFromArticle(
   return found;
 }
 
-/**
- * Fetch a single Selkouutiset article and return its content blocks.
- */
-export async function fetchSelkoArticle(url: string): Promise<{
+// ── Article Fetching ─────────────────────────────────────
+
+async function fetchSelkoArticle(url: string): Promise<{
   headline: string;
   content: ContentBlock[];
-  publishedAt: string;
 }> {
   const html = await throttledFetch(url);
   const state = extractInitialState(html) as {
@@ -180,7 +156,6 @@ export async function fetchSelkoArticle(url: string): Promise<{
       article?: {
         content?: ContentBlock[];
         headline?: { full?: string };
-        datePublished?: string;
       };
     };
   };
@@ -193,21 +168,18 @@ export async function fetchSelkoArticle(url: string): Promise<{
   return {
     headline: article.headline?.full || "",
     content: article.content,
-    publishedAt: article.datePublished || "",
   };
 }
 
-/**
- * Parse Selkouutiset content blocks into individual stories.
- * Splits on level-2 headings — each broadcast has 4-5 stories.
- */
-export function parseSelkoStories(
+// ── Story Parsing ────────────────────────────────────────
+
+function parseSelkoStories(
   contentId: string,
   broadcastTitle: string,
   blocks: ContentBlock[],
-): SelkoStory[] {
+): CollectedArticle[] {
   const pageNum = parseInt(contentId.split("-")[1], 10);
-  const stories: SelkoStory[] = [];
+  const stories: CollectedArticle[] = [];
 
   let currentHeading = "";
   let currentParagraphs: string[] = [];
@@ -222,6 +194,7 @@ export function parseSelkoStories(
         category: currentHeading,
         title: broadcastTitle,
         body: currentParagraphs.join("\n"),
+        source: "selko",
       });
     }
     currentParagraphs = [];
@@ -232,13 +205,38 @@ export function parseSelkoStories(
       flush();
       currentHeading = block.text;
     } else if (block.type === "text" && block.text) {
-      // Strip bold markdown (**text**)
       const clean = block.text.replace(/\*\*([^*]+)\*\*/g, "$1");
       currentParagraphs.push(clean);
     }
-    // skip video, image, audio blocks
   }
   flush();
 
   return stories;
 }
+
+// ── Public API ───────────────────────────────────────────
+
+export const selko: ArticleSource = {
+  name: "selko",
+
+  async *collect(options: SourceOptions): AsyncGenerator<CollectedArticle> {
+    const limit = options.limit || 5;
+    const broadcasts = await fetchArchive(limit);
+
+    for (const meta of broadcasts) {
+      try {
+        const { headline, content } = await fetchSelkoArticle(meta.url);
+        const title = headline || meta.headline;
+        const stories = parseSelkoStories(meta.contentId, title, content);
+
+        for (const story of stories) {
+          yield story;
+        }
+      } catch (err) {
+        console.error(
+          `  ✗ ${meta.contentId}: ${(err as Error).message}`,
+        );
+      }
+    }
+  },
+};

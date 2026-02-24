@@ -4,9 +4,10 @@ import { eq, desc, asc, sql, and, gte, inArray } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { DATA_DIR } from "../config.js";
+import type { WordInput, CollectedArticle } from "../types.js";
 import * as schema from "./schema.js";
 
-// --- Init ---
+// ── Init ─────────────────────────────────────────────────
 
 const DB_PATH = join(DATA_DIR, "yle-words.db");
 const sqlite = new Database(DB_PATH);
@@ -15,6 +16,7 @@ const db = drizzle(sqlite, { schema });
 sqlite.exec("PRAGMA journal_mode = WAL");
 sqlite.exec("PRAGMA foreign_keys = ON");
 
+// Drizzle schema is the SSOT — push schema to DB if tables don't exist
 sqlite.exec(`
   CREATE TABLE IF NOT EXISTS articles (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -56,38 +58,29 @@ sqlite.exec(`
   CREATE INDEX IF NOT EXISTS idx_words_frequency ON words(frequency DESC);
 `);
 
-// --- Types ---
+// ── Types ────────────────────────────────────────────────
 
 export type ArticleRow = typeof schema.articles.$inferSelect;
 export type WordRow = typeof schema.words.$inferSelect;
 
-export interface WordInput {
-  fi: string;
-  pos?: string;
-  en?: string;
-  ko?: string;
-  ko_pron?: string;
-  example?: string;
-  tags?: string[];
-  lesson?: string;
-  notes?: string;
-  added?: string;
-}
+// ── Article Functions ────────────────────────────────────
 
-// --- Article Functions ---
-
-export function addArticle(
-  page: number,
-  subpage: number,
-  category: string,
-  title: string,
-  body: string,
-  source: string = "teletext",
-): boolean {
-  const hash = createHash("md5").update(body).digest("hex").slice(0, 16);
+export function addArticle(article: CollectedArticle): boolean {
+  const hash = createHash("md5")
+    .update(article.body)
+    .digest("hex")
+    .slice(0, 16);
   const r = db
     .insert(schema.articles)
-    .values({ page, subpage, category, title, body, bodyHash: hash, source })
+    .values({
+      page: article.page,
+      subpage: article.subpage,
+      category: article.category,
+      title: article.title,
+      body: article.body,
+      bodyHash: hash,
+      source: article.source,
+    })
     .onConflictDoNothing()
     .run();
   return r.changes > 0;
@@ -146,7 +139,7 @@ export function markAnalyzed(articleId: number): void {
     .run();
 }
 
-// --- Word Functions ---
+// ── Word Functions ───────────────────────────────────────
 
 export function importWords(
   wordInputs: WordInput[],
@@ -154,6 +147,7 @@ export function importWords(
 ): number {
   let count = 0;
 
+  // Raw SQL for UPSERT — Drizzle doesn't support excluded.* references
   const upsertStmt = sqlite.prepare(`
     INSERT INTO words (fi, pos, en, ko, ko_pron, tags, lesson, notes, added)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -280,6 +274,14 @@ export function getAllWords(): WordRow[] {
   return db.select().from(schema.words).orderBy(asc(schema.words.fi)).all();
 }
 
+export function getAllWordsFi(): string[] {
+  return db
+    .select({ fi: schema.words.fi })
+    .from(schema.words)
+    .all()
+    .map((w) => w.fi);
+}
+
 export function ensureVocabArticle(): number {
   const existing = db
     .select({ id: schema.articles.id })
@@ -309,13 +311,3 @@ export function ensureVocabArticle(): number {
 
   return result!.id;
 }
-
-export function getAllWordsFi(): string[] {
-  return db
-    .select({ fi: schema.words.fi })
-    .from(schema.words)
-    .all()
-    .map((w) => w.fi);
-}
-
-export { sqlite, db };

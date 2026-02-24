@@ -1,5 +1,6 @@
 import { Voikko } from "@yongsk0066/voikko";
-import { getAllWordsFi, type WordInput } from "../store/db.js";
+import { getAllWordsFi } from "../store/db.js";
+import type { WordInput } from "../types.js";
 
 export interface DedupResult {
   clean: WordInput[];

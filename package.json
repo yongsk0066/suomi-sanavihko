@@ -20,6 +20,7 @@
     "lint:check": "oxlint",
     "fmt": "oxfmt .",
     "fmt:check": "oxfmt --check .",
+    "test": "vitest run",
     "check": "oxlint && oxfmt --check . && tsc --noEmit"
   },
   "dependencies": {
@@ -34,6 +35,7 @@
     "drizzle-kit": "^0.31.9",
     "oxfmt": "^0.34.0",
     "oxlint": "^1.49.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.18"
   }
 }
