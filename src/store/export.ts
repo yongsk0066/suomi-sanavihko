@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { config } from "./config.js";
+import { WEB_DIR } from "../config.js";
 import { getAllWords, getWordOccurrences, type WordRow } from "./db.js";
 
 export interface VocabEntry {
@@ -16,28 +16,28 @@ export interface VocabEntry {
   notes: string;
 }
 
-const vocabJsonPath = () => join(config.vocabPath, "vocabulary.json");
+const vocabJsonPath = () => join(WEB_DIR, "vocabulary.json");
 
 function wordToVocabEntry(w: WordRow): VocabEntry {
   const occs = getWordOccurrences(w.id);
   const example = occs.length > 0 ? occs[0].sentence : "";
   let tags: string[];
   try {
-    tags = JSON.parse(w.tags);
+    tags = JSON.parse(w.tags || "[]");
   } catch {
     tags = [];
   }
 
   return {
     fi: w.fi,
-    ko_pron: w.ko_pron,
+    ko_pron: w.koPron,
     en: w.en,
     ko: w.ko,
     pos: w.pos,
     example,
     lesson: w.lesson,
     tags,
-    added: w.added || w.first_seen,
+    added: w.added || w.firstSeen,
     notes: w.notes,
   };
 }
@@ -61,15 +61,7 @@ export function exportToVocab(dryRun: boolean): {
   const entries = words.map(wordToVocabEntry);
 
   if (!dryRun) {
-    // Write vocabulary.json
     writeFileSync(path, JSON.stringify(entries, null, 2) + "\n");
-
-    // Write vocabulary.js (viewer wrapper)
-    const jsPath = join(config.vocabPath, "vocabulary.js");
-    writeFileSync(
-      jsPath,
-      `const VOCAB_DATA = ${JSON.stringify(entries, null, 2)};\n`,
-    );
   }
 
   return { entries, total: entries.length, path };

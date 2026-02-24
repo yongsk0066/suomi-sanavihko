@@ -1,8 +1,12 @@
 node_modules/
 dist/
+bun.lock
+bun.lockb
 data/*.db
 data/*.db-wal
 data/*.db-shm
 tmp/
 .env
 .DS_Store
+__pycache__/
+.vscode/

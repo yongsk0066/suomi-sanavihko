@@ -1,8 +1,9 @@
-import "./config.js"; // load .env first
+#!/usr/bin/env bun
+import "./config.js";
 import { Command } from "commander";
-import { readFileSync, existsSync } from "node:fs";
-import { fetchPage, parsePageRange } from "./api.js";
-import { parsePage, formatArticleText } from "./parser.js";
+import { existsSync } from "node:fs";
+import { fetchPage, parsePageRange } from "./sources/api.js";
+import { parsePage, formatArticleText } from "./sources/parser.js";
 import {
   addArticle,
   listArticles,
@@ -13,19 +14,25 @@ import {
   listWords,
   findWord,
   getWordOccurrences,
+  getAllWordsFi,
   ensureVocabArticle,
   type WordInput,
-} from "./db.js";
-import { exportToVocab } from "./export.js";
-import { checkDedup } from "./dedup.js";
-import { config } from "./config.js";
-import { fetchArchive, fetchSelkoArticle, parseSelkoStories } from "./selko.js";
+} from "./store/db.js";
+import { exportToVocab } from "./store/export.js";
+import { checkDedup } from "./pipeline/dedup.js";
+import { parseInput } from "./pipeline/parse.js";
+import { enrich } from "./pipeline/enrich.js";
+import {
+  fetchArchive,
+  fetchSelkoArticle,
+  parseSelkoStories,
+} from "./sources/selko.js";
 
 const DEFAULT_PAGES = "103-112,131-140,161-165";
 
 const program = new Command();
 program
-  .name("yle-words")
+  .name("suomi-sanavihko")
   .description("YLE Finnish word collector (Teletext + Selkouutiset)")
   .version("1.0.0");
 
@@ -83,10 +90,14 @@ program
   .option("--json", "Output as JSON (for skill integration)")
   .option("--source <type>", "Filter by source: teletext|selko")
   .action((opts: { json?: true; source?: string }) => {
-    const articles = listArticles(opts.source ? { source: opts.source } : undefined);
+    const articles = listArticles(
+      opts.source ? { source: opts.source } : undefined,
+    );
 
     if (articles.length === 0) {
-      console.log("No articles. Run `yle-words fetch` or `yle-words selko` first.");
+      console.log(
+        "No articles. Run `suomi-sanavihko fetch` or `suomi-sanavihko selko` first.",
+      );
       return;
     }
 
@@ -98,7 +109,7 @@ program
         category: a.category,
         title: a.title,
         analyzed: a.analyzed === 1,
-        fetchedAt: a.fetched_at,
+        fetchedAt: a.fetchedAt,
       }));
       console.log(JSON.stringify(data, null, 2));
       return;
@@ -131,7 +142,9 @@ program
         return;
       }
       const src = article.source === "selko" ? "SELKO" : `p.${article.page}`;
-      console.log(`\u2500\u2500\u2500 ${article.category} (${src}) \u2500\u2500\u2500`);
+      console.log(
+        `\u2500\u2500\u2500 ${article.category} (${src}) \u2500\u2500\u2500`,
+      );
       console.log(article.title);
       console.log();
       console.log(article.body);
@@ -143,10 +156,14 @@ program
     if (opts?.db) {
       const article = getArticle(pageNum);
       if (!article) {
-        console.error(`Page ${pageNum} not in DB. Run fetch first or omit --db.`);
+        console.error(
+          `Page ${pageNum} not in DB. Run fetch first or omit --db.`,
+        );
         return;
       }
-      console.log(`\u2500\u2500\u2500 ${article.category} (p.${article.page}) \u2500\u2500\u2500`);
+      console.log(
+        `\u2500\u2500\u2500 ${article.category} (p.${article.page}) \u2500\u2500\u2500`,
+      );
       console.log(article.title);
       console.log();
       console.log(article.body);
@@ -165,192 +182,171 @@ program
     }
   });
 
-// ── import ─────────────────────────────────────────────────
+// ── add ───────────────────────────────────────────────────
 program
-  .command("import <file>")
-  .description("Import extracted words from JSON file into DB")
-  .option("--page <n>", "Associate with article page number")
+  .command("add <file>")
+  .description(
+    "Add words to vocabulary (parse → enrich → dedup → store → export)",
+  )
+  .option("--no-enrich", "Skip AI enrichment (for pre-enriched data)")
+  .option("--no-export", "Skip auto-export after adding")
+  .option("--source <name>", "Source tag for notes field")
+  .option("--lesson <num>", "Default lesson number")
   .option("--article <id>", "Associate with article DB id")
-  .action((file: string, opts: { page?: string; article?: string }) => {
-    if (!existsSync(file)) {
-      console.error(`File not found: ${file}`);
-      process.exit(1);
-    }
-
-    let words: WordInput[];
-    try {
-      const raw = readFileSync(file, "utf-8");
-      words = JSON.parse(raw);
-      if (!Array.isArray(words)) {
-        console.error("JSON must be an array of word objects.");
+  .action(
+    async (
+      file: string,
+      opts: {
+        enrich: boolean;
+        export: boolean;
+        source?: string;
+        lesson?: string;
+        article?: string;
+      },
+    ) => {
+      if (!existsSync(file)) {
+        console.error(`File not found: ${file}`);
         process.exit(1);
       }
-    } catch (err) {
-      console.error(`Failed to parse JSON: ${(err as Error).message}`);
-      process.exit(1);
+
+      // 1. Parse (CSV or JSON)
+      let words;
+      try {
+        words = parseInput(file);
+      } catch (err) {
+        console.error(`Failed to parse input: ${(err as Error).message}`);
+        process.exit(1);
+      }
+
+      if (words.length === 0) {
+        console.error("No valid words found (each must have 'fi' field).");
+        process.exit(1);
+      }
+
+      console.log(`Parsed ${words.length} words from ${file}`);
+
+      // 2. Enrich (fill missing fields via Claude)
+      const enriched = opts.enrich === false ? words : await enrich(words);
+
+      // 3. Attach metadata
+      const today = new Date().toISOString().slice(0, 10);
+      const prepared: WordInput[] = enriched.map((w) => {
+        let notes = w.notes?.trim() || "";
+        if (opts.source) {
+          notes = notes
+            ? `source: ${opts.source}; ${notes}`
+            : `source: ${opts.source}`;
+        }
+        return {
+          fi: w.fi,
+          en: w.en,
+          ko: w.ko,
+          ko_pron: w.ko_pron,
+          pos: w.pos,
+          example: w.example,
+          tags: w.tags,
+          lesson: w.lesson || opts.lesson,
+          notes,
+          added: today,
+        };
+      });
+
+      // 4. Dedup (check against DB via Voikko)
+      console.log(`Checking ${prepared.length} words for duplicates...`);
+      const { clean, duplicates, near_matches } = await checkDedup(prepared);
+
+      if (duplicates.length > 0) {
+        console.log(`\n\u274c Duplicates (${duplicates.length}, skipped):`);
+        for (const d of duplicates) {
+          console.log(`  ${d.word.fi} — ${d.reason}`);
+        }
+      }
+
+      if (near_matches.length > 0) {
+        console.log(
+          `\n\u26a0\ufe0f  Near matches (${near_matches.length}, imported but flagged):`,
+        );
+        for (const nm of near_matches) {
+          const sims = nm.similar
+            .map((s) => `${s.fi}(d=${s.distance})`)
+            .join(", ");
+          console.log(`  ${nm.word.fi} ~ ${sims}`);
+        }
+      }
+
+      if (clean.length === 0) {
+        console.log("\nNo new words to add (all duplicates).");
+        return;
+      }
+
+      // 5. Store in DB
+      let articleId = 0;
+      if (opts.article) {
+        const article = getArticleById(Number(opts.article));
+        if (article) {
+          articleId = article.id;
+          markAnalyzed(article.id);
+        }
+      }
+
+      const count = importWords(clean, articleId || ensureVocabArticle());
+      console.log(
+        `\n\u2713 Added ${count} words (${duplicates.length} duplicates skipped)`,
+      );
+
+      // Show summary
+      for (const w of clean.slice(0, 20)) {
+        const en = w.en ? ` \u2014 ${w.en}` : "";
+        const ko = w.ko ? ` / ${w.ko}` : "";
+        console.log(`  ${w.fi} (${w.pos || "?"})${en}${ko}`);
+      }
+      if (clean.length > 20) {
+        console.log(`  ... and ${clean.length - 20} more`);
+      }
+
+      // 6. Export
+      if (opts.export !== false) {
+        exportToVocab(false);
+        console.log(`  vocabulary.json updated`);
+      }
+    },
+  );
+
+// ── audit ─────────────────────────────────────────────────
+program
+  .command("audit")
+  .description("Check DB for internal duplicates via Voikko")
+  .action(async () => {
+    const allWords = getAllWordsFi();
+    if (allWords.length === 0) {
+      console.log("No words in DB.");
+      return;
     }
 
-    // Validate required field
-    const valid = words.filter((w) => w.fi?.trim());
-    if (valid.length === 0) {
-      console.error("No valid words found (each must have 'fi' field).");
-      process.exit(1);
-    }
+    console.log(`Auditing ${allWords.length} words for internal duplicates...`);
+    const asInputs: WordInput[] = allWords.map((fi) => ({ fi }));
+    const { duplicates, near_matches } = await checkDedup(asInputs);
 
-    // Dedup check (Voikko 3-tier: exact → lemma → levenshtein)
-    console.log(`Checking ${valid.length} words for duplicates...`);
-    const { clean, duplicates, near_matches } = checkDedup(valid);
+    if (duplicates.length === 0 && near_matches.length === 0) {
+      console.log("\u2713 No duplicates found.");
+      return;
+    }
 
     if (duplicates.length > 0) {
-      console.log(`\n\u274c Duplicates (${duplicates.length}, skipped):`);
+      console.log(`\n\u274c Exact/lemma duplicates (${duplicates.length}):`);
       for (const d of duplicates) {
         console.log(`  ${d.word.fi} — ${d.reason}`);
       }
     }
 
     if (near_matches.length > 0) {
-      console.log(`\n\u26a0\ufe0f  Near matches (${near_matches.length}, imported but flagged):`);
+      console.log(`\n\u26a0\ufe0f  Near matches (${near_matches.length}):`);
       for (const nm of near_matches) {
-        const sims = nm.similar.map((s) => `${s.fi}(d=${s.distance})`).join(", ");
+        const sims = nm.similar
+          .map((s) => `${s.fi}(d=${s.distance})`)
+          .join(", ");
         console.log(`  ${nm.word.fi} ~ ${sims}`);
       }
-    }
-
-    if (clean.length === 0) {
-      console.log("\nNo new words to import (all duplicates).");
-      return;
-    }
-
-    // Find article to associate with
-    let articleId = 0;
-    if (opts.article) {
-      const article = getArticleById(Number(opts.article));
-      if (article) {
-        articleId = article.id;
-        markAnalyzed(article.id);
-      }
-    } else if (opts.page) {
-      const article = getArticle(Number(opts.page));
-      if (article) {
-        articleId = article.id;
-        markAnalyzed(article.id);
-      }
-    }
-
-    const count = importWords(clean, articleId || ensureVocabArticle());
-    console.log(`\n\u2713 Imported ${count} words (${duplicates.length} duplicates skipped)`);
-
-    if (articleId) {
-      console.log(`  Associated with article #${articleId}`);
-    }
-
-    // Show summary
-    console.log(`\nImported words:`);
-    for (const w of clean.slice(0, 20)) {
-      const en = w.en ? ` \u2014 ${w.en}` : "";
-      const ko = w.ko ? ` / ${w.ko}` : "";
-      console.log(`  ${w.fi} (${w.pos || "?"})${en}${ko}`);
-    }
-    if (clean.length > 20) {
-      console.log(`  ... and ${clean.length - 20} more`);
-    }
-  });
-
-// ── vocab-import ──────────────────────────────────────────
-program
-  .command("vocab-import <file>")
-  .description("Import vocabulary.json into DB (one-time migration)")
-  .action((file: string) => {
-    if (!existsSync(file)) {
-      console.error(`File not found: ${file}`);
-      process.exit(1);
-    }
-
-    interface VocabJsonEntry {
-      fi: string;
-      en?: string;
-      ko?: string;
-      ko_pron?: string;
-      pos?: string;
-      example?: string;
-      lesson?: string;
-      tags?: string[];
-      added?: string;
-      notes?: string;
-    }
-
-    let entries: VocabJsonEntry[];
-    try {
-      const raw = readFileSync(file, "utf-8");
-      entries = JSON.parse(raw);
-      if (!Array.isArray(entries)) {
-        console.error("JSON must be an array of vocabulary entries.");
-        process.exit(1);
-      }
-    } catch (err) {
-      console.error(`Failed to parse JSON: ${(err as Error).message}`);
-      process.exit(1);
-    }
-
-    const valid = entries.filter((e) => e.fi?.trim());
-    if (valid.length === 0) {
-      console.error("No valid entries found.");
-      process.exit(1);
-    }
-
-    console.log(`Found ${valid.length} entries in vocabulary.json`);
-
-    // Convert to WordInput
-    const words: WordInput[] = valid.map((e) => ({
-      fi: e.fi,
-      pos: e.pos,
-      en: e.en,
-      ko: e.ko,
-      ko_pron: e.ko_pron,
-      example: e.example,
-      tags: e.tags,
-      lesson: e.lesson,
-      notes: e.notes,
-      added: e.added,
-    }));
-
-    // Dedup check (safety net — vocabulary.json should already be deduped)
-    console.log("Checking for duplicates...");
-    const { clean, duplicates } = checkDedup(words);
-
-    if (duplicates.length > 0) {
-      console.log(`\n\u274c Duplicates (${duplicates.length}, skipped):`);
-      for (const d of duplicates.slice(0, 20)) {
-        console.log(`  ${d.word.fi} — ${d.reason}`);
-      }
-      if (duplicates.length > 20) {
-        console.log(`  ... and ${duplicates.length - 20} more`);
-      }
-    }
-
-    if (clean.length === 0) {
-      console.log("\nNo new words to import (all duplicates).");
-      return;
-    }
-
-    // Create sentinel article for vocab imports (for occurrences FK)
-    const articleId = ensureVocabArticle();
-
-    const count = importWords(clean, articleId);
-    console.log(`\n\u2713 Imported ${count} words from vocabulary.json`);
-    if (duplicates.length > 0) {
-      console.log(`  ${duplicates.length} duplicates skipped`);
-    }
-
-    // Show summary
-    const sample = clean.slice(0, 10);
-    for (const w of sample) {
-      const en = w.en ? ` \u2014 ${w.en}` : "";
-      const ko = w.ko ? ` / ${w.ko}` : "";
-      console.log(`  ${w.fi} (${w.pos || "?"})${en}${ko}`);
-    }
-    if (clean.length > 10) {
-      console.log(`  ... and ${clean.length - 10} more`);
     }
   });
 
@@ -361,35 +357,31 @@ program
   .option("--min-freq <n>", "Minimum frequency", "1")
   .option("--limit <n>", "Maximum words to show", "50")
   .option("--page <n>", "Only words from specific article page")
-  .action(
-    (opts: {
-      minFreq: string;
-      limit: string;
-      page?: string;
-    }) => {
-      const words = listWords({
-        minFreq: Number(opts.minFreq),
-        limit: Number(opts.limit),
-        page: opts.page ? Number(opts.page) : undefined,
-      });
+  .action((opts: { minFreq: string; limit: string; page?: string }) => {
+    const words = listWords({
+      minFreq: Number(opts.minFreq),
+      limit: Number(opts.limit),
+      page: opts.page ? Number(opts.page) : undefined,
+    });
 
-      if (words.length === 0) {
-        console.log("No words found. Run `yle-words fetch` then analyze articles.");
-        return;
-      }
-
+    if (words.length === 0) {
       console.log(
-        `${"WORD".padEnd(22)} ${"FREQ".padStart(4)} ${"POS".padEnd(10)} ${"EN".padEnd(22)} KO`,
+        "No words found. Run `suomi-sanavihko fetch` then analyze articles.",
       );
-      console.log("\u2500".repeat(80));
-      for (const w of words) {
-        console.log(
-          `${w.fi.padEnd(22)} ${String(w.frequency).padStart(4)} ${(w.pos || "-").padEnd(10)} ${(w.en || "-").padEnd(22)} ${w.ko || "-"}`,
-        );
-      }
-      console.log(`\n${words.length} words`);
-    },
-  );
+      return;
+    }
+
+    console.log(
+      `${"WORD".padEnd(22)} ${"FREQ".padStart(4)} ${"POS".padEnd(10)} ${"EN".padEnd(22)} KO`,
+    );
+    console.log("\u2500".repeat(80));
+    for (const w of words) {
+      console.log(
+        `${w.fi.padEnd(22)} ${String(w.frequency).padStart(4)} ${(w.pos || "-").padEnd(10)} ${(w.en || "-").padEnd(22)} ${w.ko || "-"}`,
+      );
+    }
+    console.log(`\n${words.length} words`);
+  });
 
 // ── save ───────────────────────────────────────────────────
 program
@@ -442,8 +434,44 @@ program
       }
     } else {
       console.log(`\u2713 Exported ${total} words to ${path}`);
-      console.log(`  vocabulary.json + vocabulary.js updated`);
+      console.log(`  vocabulary.json updated`);
     }
+  });
+
+// ── serve ─────────────────────────────────────────────────
+program
+  .command("serve")
+  .description("Serve the vocabulary viewer on a local HTTP server")
+  .option("-p, --port <n>", "Port number", "3000")
+  .action(async (opts: { port: string }) => {
+    const { existsSync } = await import("node:fs");
+    const { join, extname } = await import("node:path");
+    const { WEB_DIR } = await import("./config.js");
+
+    const port = Number(opts.port);
+    const MIME: Record<string, string> = {
+      ".html": "text/html",
+      ".js": "text/javascript",
+      ".json": "application/json",
+      ".css": "text/css",
+    };
+
+    Bun.serve({
+      port,
+      fetch(req) {
+        const pathname = new URL(req.url).pathname;
+        const path = pathname === "/" ? "/index.html" : pathname;
+        const filePath = join(WEB_DIR, path);
+        if (!existsSync(filePath)) {
+          return new Response("Not found", { status: 404 });
+        }
+        const mime = MIME[extname(filePath)] || "application/octet-stream";
+        return new Response(Bun.file(filePath), {
+          headers: { "Content-Type": `${mime}; charset=utf-8` },
+        });
+      },
+    });
+    console.log(`Serving vocabulary viewer at http://localhost:${port}`);
   });
 
 // ── selko ─────────────────────────────────────────────────
@@ -490,7 +518,9 @@ program
           );
           if (isNew) {
             newCount++;
-            console.log(`  \u2713 ${story.category}: ${story.body.slice(0, 50)}...`);
+            console.log(
+              `  \u2713 ${story.category}: ${story.body.slice(0, 50)}...`,
+            );
           } else {
             skipCount++;
           }

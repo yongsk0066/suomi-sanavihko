@@ -51,7 +51,9 @@ function extractInitialState(html: string): unknown {
 /**
  * Fetch recent Selkouutiset broadcast listing from archive page.
  */
-export async function fetchArchive(limit: number = 5): Promise<SelkoArticleMeta[]> {
+export async function fetchArchive(
+  limit: number = 5,
+): Promise<SelkoArticleMeta[]> {
   const html = await throttledFetch(ARCHIVE_URL);
   const state = extractInitialState(html) as {
     pageData?: {
@@ -87,7 +89,10 @@ export async function fetchArchive(limit: number = 5): Promise<SelkoArticleMeta[
   // If archive gave us at least one, fetch the latest article to find more
   if (articles.length > 0) {
     const latest = articles[0];
-    const moreArticles = await crawlFromArticle(latest.url, limit - articles.length);
+    const moreArticles = await crawlFromArticle(
+      latest.url,
+      limit - articles.length,
+    );
     const seen = new Set(articles.map((a) => a.contentId));
     for (const a of moreArticles) {
       if (!seen.has(a.contentId)) {

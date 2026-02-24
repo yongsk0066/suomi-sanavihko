@@ -1,0 +1,1143 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Suomen sanasto – 핀란드어 단어장</title>
+    <style>
+      :root {
+        --bg: #0f0f0f;
+        --surface: #1a1a1a;
+        --border: #2a2a2a;
+        --text: #e0e0e0;
+        --text-dim: #888;
+        --accent: #4a9eff;
+        --accent-dim: #1a3a5c;
+        --tag-bg: #2a2a2a;
+        --hover: #222;
+        --green: #4caf50;
+        --orange: #ff9800;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+        padding: 24px;
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      h1 {
+        font-size: 20px;
+        font-weight: 600;
+      }
+      .stats {
+        font-size: 13px;
+        color: var(--text-dim);
+      }
+      .controls {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 16px;
+        flex-wrap: wrap;
+      }
+      input[type="text"],
+      select {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        color: var(--text);
+        padding: 8px 12px;
+        border-radius: 6px;
+        font-size: 14px;
+        outline: none;
+      }
+      input[type="text"]:focus,
+      select:focus {
+        border-color: var(--accent);
+      }
+      input[type="text"] {
+        flex: 1;
+        min-width: 200px;
+      }
+      select {
+        min-width: 120px;
+      }
+      .btn {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        color: var(--text);
+        padding: 8px 14px;
+        border-radius: 6px;
+        font-size: 13px;
+        cursor: pointer;
+        transition: background 0.15s;
+      }
+      .btn:hover {
+        background: var(--hover);
+      }
+      .btn.active {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+        gap: 12px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 16px;
+        transition: border-color 0.15s;
+      }
+      .card:hover {
+        border-color: #444;
+      }
+      .card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 8px;
+      }
+      .fi-word {
+        font-size: 20px;
+        font-weight: 600;
+        color: var(--accent);
+      }
+      .pos {
+        font-size: 11px;
+        color: var(--text-dim);
+        background: var(--tag-bg);
+        padding: 2px 8px;
+        border-radius: 4px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+      .pronunciation {
+        font-size: 13px;
+        color: var(--orange);
+        margin-bottom: 8px;
+      }
+      .meanings {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 2px 12px;
+        font-size: 14px;
+        margin-bottom: 8px;
+      }
+      .meanings .label {
+        color: var(--text-dim);
+        font-size: 12px;
+        text-align: right;
+      }
+      .example {
+        font-size: 13px;
+        color: var(--text-dim);
+        font-style: italic;
+        border-left: 2px solid var(--border);
+        padding-left: 10px;
+        margin-top: 8px;
+      }
+      .card-footer {
+        display: flex;
+        gap: 6px;
+        margin-top: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .tag {
+        font-size: 11px;
+        background: var(--tag-bg);
+        color: var(--text-dim);
+        padding: 2px 8px;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      .tag:hover {
+        color: var(--text);
+      }
+      .lesson-badge {
+        font-size: 11px;
+        background: var(--accent-dim);
+        color: var(--accent);
+        padding: 2px 8px;
+        border-radius: 4px;
+      }
+      .notes {
+        font-size: 12px;
+        color: var(--text-dim);
+        margin-top: 6px;
+        padding: 6px 8px;
+        background: #151515;
+        border-radius: 4px;
+      }
+      .speak-btn {
+        background: none;
+        border: none;
+        color: var(--text-dim);
+        cursor: pointer;
+        font-size: 16px;
+        padding: 2px 4px;
+        border-radius: 4px;
+        transition:
+          color 0.15s,
+          background 0.15s;
+        vertical-align: middle;
+      }
+      .speak-btn:hover {
+        color: var(--accent);
+        background: var(--accent-dim);
+      }
+      .speak-btn.speaking {
+        color: var(--orange);
+      }
+
+      .settings-panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 16px;
+        margin-bottom: 16px;
+      }
+      .settings-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 10px;
+      }
+      .settings-row:last-child {
+        margin-bottom: 0;
+      }
+      .settings-row label {
+        font-size: 13px;
+        color: var(--text-dim);
+        min-width: 70px;
+      }
+      .settings-row input[type="password"] {
+        flex: 1;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        color: var(--text);
+        padding: 6px 10px;
+        border-radius: 4px;
+        font-size: 13px;
+        outline: none;
+      }
+      .settings-row input[type="password"]:focus {
+        border-color: var(--accent);
+      }
+      .settings-row input[type="range"] {
+        flex: 1;
+        accent-color: var(--accent);
+      }
+      .settings-row .rate-val {
+        font-size: 13px;
+        color: var(--text-dim);
+        min-width: 42px;
+        text-align: right;
+      }
+      .tts-status {
+        font-size: 11px;
+        padding: 2px 8px;
+        border-radius: 4px;
+        margin-left: auto;
+        white-space: nowrap;
+      }
+      .tts-status.ok {
+        color: var(--green);
+      }
+      .tts-status.err {
+        color: #f44;
+      }
+      .test-btn {
+        background: var(--accent-dim);
+        border: 1px solid var(--accent);
+        color: var(--accent);
+        padding: 4px 10px;
+        border-radius: 4px;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .test-btn:hover {
+        background: var(--accent);
+        color: #fff;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+      th {
+        text-align: left;
+        padding: 10px 12px;
+        border-bottom: 2px solid var(--border);
+        color: var(--text-dim);
+        font-weight: 500;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        cursor: pointer;
+        user-select: none;
+        white-space: nowrap;
+      }
+      th:hover {
+        color: var(--text);
+      }
+      th .sort-arrow {
+        margin-left: 4px;
+        font-size: 10px;
+      }
+      td {
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      tr:hover td {
+        background: var(--hover);
+      }
+      td.fi-col {
+        color: var(--accent);
+        font-weight: 500;
+      }
+      td.pron-col {
+        color: var(--orange);
+        font-size: 13px;
+      }
+      td .tag {
+        margin: 1px 2px;
+      }
+
+      .empty {
+        text-align: center;
+        padding: 60px 20px;
+        color: var(--text-dim);
+      }
+      .empty p {
+        margin-top: 8px;
+        font-size: 14px;
+      }
+
+      .view-toggle {
+        display: flex;
+        gap: 4px;
+        background: var(--surface);
+        border-radius: 6px;
+        padding: 2px;
+        border: 1px solid var(--border);
+      }
+      .view-toggle .btn {
+        border: none;
+        padding: 6px 12px;
+        border-radius: 4px;
+        font-size: 12px;
+      }
+      .view-toggle .btn.active {
+        background: var(--accent-dim);
+        color: var(--accent);
+      }
+
+      .quiz-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.8);
+        z-index: 100;
+        justify-content: center;
+        align-items: center;
+      }
+      .quiz-overlay.show {
+        display: flex;
+      }
+      .quiz-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 40px;
+        min-width: 400px;
+        max-width: 500px;
+        text-align: center;
+      }
+      .quiz-word {
+        font-size: 36px;
+        font-weight: 600;
+        color: var(--accent);
+        margin-bottom: 8px;
+      }
+      .quiz-hint {
+        font-size: 14px;
+        color: var(--text-dim);
+        margin-bottom: 24px;
+      }
+      .quiz-answer {
+        font-size: 20px;
+        margin: 20px 0;
+        min-height: 30px;
+      }
+      .quiz-btns {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        margin-top: 20px;
+      }
+      .quiz-btns .btn {
+        padding: 10px 24px;
+        font-size: 14px;
+      }
+      .quiz-progress {
+        font-size: 13px;
+        color: var(--text-dim);
+        margin-bottom: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Suomen sanasto</h1>
+      <span class="stats" id="stats"></span>
+    </header>
+
+    <div class="controls">
+      <input
+        type="text"
+        id="search"
+        placeholder="Search (Finnish, English, Korean...)"
+      />
+      <select id="filterLesson">
+        <option value="">All lessons</option>
+      </select>
+      <select id="filterPos">
+        <option value="">All POS</option>
+      </select>
+      <select id="filterTag">
+        <option value="">All tags</option>
+      </select>
+      <div class="view-toggle">
+        <button class="btn active" data-view="card">Cards</button>
+        <button class="btn" data-view="table">Table</button>
+      </div>
+      <button class="btn" id="quizBtn">Quiz</button>
+      <button class="btn" id="resetBtn">Reset</button>
+      <button class="btn" id="settingsBtn" title="TTS Settings">&#9881;</button>
+    </div>
+
+    <div id="settingsPanel" class="settings-panel" style="display: none">
+      <div class="settings-row">
+        <label>TTS</label>
+        <select id="ttsEngine">
+          <option value="browser">Browser (Satu)</option>
+          <option value="cloud">Cloud (Chirp 3: HD)</option>
+        </select>
+        <span class="tts-status" id="ttsStatus"></span>
+      </div>
+      <div id="cloudSettings" style="display: none">
+        <div class="settings-row">
+          <label>API Key</label>
+          <input
+            type="password"
+            id="apiKey"
+            placeholder="Google Cloud TTS API key"
+          />
+          <button class="test-btn" id="testApiBtn">Test</button>
+        </div>
+        <div class="settings-row">
+          <label>Voice</label>
+          <select id="cloudVoice">
+            <option value="Aoede">Aoede &#9792;</option>
+            <option value="Achernar">Achernar &#9792;</option>
+            <option value="Autonoe">Autonoe &#9792;</option>
+            <option value="Callirrhoe">Callirrhoe &#9792;</option>
+            <option value="Despina">Despina &#9792;</option>
+            <option value="Erinome">Erinome &#9792;</option>
+            <option value="Gacrux">Gacrux &#9792;</option>
+            <option value="Kore">Kore &#9792;</option>
+            <option value="Laomedeia">Laomedeia &#9792;</option>
+            <option value="Leda">Leda &#9792;</option>
+            <option value="Pulcherrima">Pulcherrima &#9792;</option>
+            <option value="Sulafat">Sulafat &#9792;</option>
+            <option value="Vindemiatrix">Vindemiatrix &#9792;</option>
+            <option value="Zephyr">Zephyr &#9792;</option>
+            <option value="Achird">Achird &#9794;</option>
+            <option value="Algenib">Algenib &#9794;</option>
+            <option value="Algieba">Algieba &#9794;</option>
+            <option value="Alnilam">Alnilam &#9794;</option>
+            <option value="Charon">Charon &#9794;</option>
+            <option value="Enceladus">Enceladus &#9794;</option>
+            <option value="Fenrir">Fenrir &#9794;</option>
+            <option value="Iapetus">Iapetus &#9794;</option>
+            <option value="Orus">Orus &#9794;</option>
+            <option value="Puck">Puck &#9794;</option>
+            <option value="Rasalgethi">Rasalgethi &#9794;</option>
+            <option value="Sadachbia">Sadachbia &#9794;</option>
+            <option value="Sadaltager">Sadaltager &#9794;</option>
+            <option value="Schedar">Schedar &#9794;</option>
+            <option value="Umbriel">Umbriel &#9794;</option>
+            <option value="Zubenelgenubi">Zubenelgenubi &#9794;</option>
+          </select>
+        </div>
+        <div class="settings-row">
+          <label>Cache</label>
+          <span
+            id="cacheInfo"
+            style="font-size: 12px; color: var(--text-dim)"
+          ></span>
+          <button class="test-btn" id="clearCacheBtn">Clear</button>
+        </div>
+      </div>
+      <div class="settings-row">
+        <label>Speed</label>
+        <input
+          type="range"
+          id="ttsRate"
+          min="0.5"
+          max="1.5"
+          step="0.05"
+          value="0.85"
+        />
+        <span class="rate-val" id="ttsRateVal">0.85x</span>
+      </div>
+    </div>
+
+    <div id="cardView" class="cards"></div>
+    <div id="tableView" style="display: none; overflow-x: auto"></div>
+
+    <div class="quiz-overlay" id="quizOverlay">
+      <div class="quiz-card">
+        <div class="quiz-progress" id="quizProgress"></div>
+        <div class="quiz-word" id="quizWord"></div>
+        <button
+          class="speak-btn"
+          id="quizSpeak"
+          style="font-size: 24px; margin-bottom: 8px"
+          title="Listen"
+        >
+          &#9654;
+        </button>
+        <div class="quiz-hint" id="quizHint"></div>
+        <div class="quiz-answer" id="quizAnswer"></div>
+        <div class="quiz-btns">
+          <button class="btn" id="quizReveal">Show answer</button>
+          <button class="btn" id="quizNext">Next</button>
+          <button class="btn" id="quizClose">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let data = [];
+      let currentView = "card";
+      let sortKey = "fi";
+      let sortAsc = true;
+
+      function getAllTags() {
+        const s = new Set();
+        data.forEach((w) => (w.tags || []).forEach((t) => s.add(t)));
+        return [...s].sort();
+      }
+      function getAllLessons() {
+        const s = new Set();
+        data.forEach((w) => {
+          if (w.lesson) s.add(w.lesson);
+        });
+        return [...s].sort();
+      }
+      function getAllPos() {
+        const s = new Set();
+        data.forEach((w) => {
+          if (w.pos) s.add(w.pos);
+        });
+        return [...s].sort();
+      }
+
+      function populateFilters() {
+        const lf = document.getElementById("filterLesson");
+        getAllLessons().forEach((l) => {
+          const o = document.createElement("option");
+          o.value = l;
+          o.textContent = `Lesson ${l}`;
+          lf.appendChild(o);
+        });
+        const pf = document.getElementById("filterPos");
+        getAllPos().forEach((p) => {
+          const o = document.createElement("option");
+          o.value = p;
+          o.textContent = p;
+          pf.appendChild(o);
+        });
+        const tf = document.getElementById("filterTag");
+        getAllTags().forEach((t) => {
+          const o = document.createElement("option");
+          o.value = t;
+          o.textContent = t;
+          tf.appendChild(o);
+        });
+      }
+
+      function getFiltered() {
+        const q = document.getElementById("search").value.toLowerCase();
+        const lesson = document.getElementById("filterLesson").value;
+        const pos = document.getElementById("filterPos").value;
+        const tag = document.getElementById("filterTag").value;
+
+        return data
+          .filter((w) => {
+            if (lesson && w.lesson !== lesson) return false;
+            if (pos && w.pos !== pos) return false;
+            if (tag && !(w.tags || []).includes(tag)) return false;
+            if (q) {
+              const hay = [
+                w.fi,
+                w.ko_pron,
+                w.en,
+                w.ko,
+                w.example,
+                w.notes,
+                ...(w.tags || []),
+              ]
+                .join(" ")
+                .toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => {
+            const va = (a[sortKey] || "").toString().toLowerCase();
+            const vb = (b[sortKey] || "").toString().toLowerCase();
+            return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+          });
+      }
+
+      function esc(s) {
+        return s ? String(s).replace(/</g, "&lt;").replace(/>/g, "&gt;") : "";
+      }
+
+      // TTS Settings
+      let ttsEngine = localStorage.getItem("tts_engine") || "browser";
+      let cloudApiKey = localStorage.getItem("gcloud_tts_key") || "";
+      let cloudVoice = localStorage.getItem("gcloud_tts_voice") || "Aoede";
+      let ttsRate = parseFloat(localStorage.getItem("tts_rate") || "0.85");
+      const audioCache = {};
+      let currentAudio = null;
+
+      // IndexedDB persistent cache
+      const CACHE_DB_NAME = "finnish-tts-cache";
+      const CACHE_STORE = "audio";
+      let cacheDB = null;
+      async function openCacheDB() {
+        if (cacheDB) return cacheDB;
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(CACHE_DB_NAME, 1);
+          req.onupgradeneeded = () => req.result.createObjectStore(CACHE_STORE);
+          req.onsuccess = () => {
+            cacheDB = req.result;
+            resolve(cacheDB);
+          };
+          req.onerror = () => reject(req.error);
+        });
+      }
+      async function getFromCache(key) {
+        try {
+          const db = await openCacheDB();
+          return new Promise((r) => {
+            const req = db
+              .transaction(CACHE_STORE, "readonly")
+              .objectStore(CACHE_STORE)
+              .get(key);
+            req.onsuccess = () => r(req.result || null);
+            req.onerror = () => r(null);
+          });
+        } catch {
+          return null;
+        }
+      }
+      async function putInCache(key, value) {
+        try {
+          const db = await openCacheDB();
+          db.transaction(CACHE_STORE, "readwrite")
+            .objectStore(CACHE_STORE)
+            .put(value, key);
+        } catch {}
+      }
+      async function clearTTSCache() {
+        try {
+          const db = await openCacheDB();
+          db.transaction(CACHE_STORE, "readwrite")
+            .objectStore(CACHE_STORE)
+            .clear();
+          Object.keys(audioCache).forEach((k) => delete audioCache[k]);
+        } catch {}
+      }
+      async function getCacheCount() {
+        try {
+          const db = await openCacheDB();
+          return new Promise((r) => {
+            const req = db
+              .transaction(CACHE_STORE, "readonly")
+              .objectStore(CACHE_STORE)
+              .count();
+            req.onsuccess = () => r(req.result);
+            req.onerror = () => r(0);
+          });
+        } catch {
+          return 0;
+        }
+      }
+      async function updateCacheInfo() {
+        const n = await getCacheCount();
+        const el = document.getElementById("cacheInfo");
+        if (el) el.textContent = n ? `${n} cached` : "";
+      }
+
+      // Browser TTS
+      let fiVoice = null;
+      function initTTS() {
+        const pick = () => {
+          const voices = speechSynthesis.getVoices();
+          fiVoice =
+            voices.find((v) => v.name === "Satu") ||
+            voices.find((v) => v.lang.startsWith("fi"));
+        };
+        pick();
+        if (!fiVoice) speechSynthesis.onvoiceschanged = pick;
+      }
+      function speakBrowser(text, btn) {
+        speechSynthesis.cancel();
+        if (!fiVoice) initTTS();
+        const u = new SpeechSynthesisUtterance(text);
+        u.voice = fiVoice;
+        u.lang = "fi-FI";
+        u.rate = ttsRate;
+        if (btn) {
+          btn.classList.add("speaking");
+          u.onend = () => btn.classList.remove("speaking");
+          u.onerror = () => btn.classList.remove("speaking");
+        }
+        speechSynthesis.speak(u);
+      }
+
+      // Cloud TTS (Chirp 3: HD) — cached in IndexedDB, speed via playbackRate
+      async function speakCloud(text, btn) {
+        if (!cloudApiKey) {
+          document.getElementById("settingsPanel").style.display = "";
+          document.getElementById("cloudSettings").style.display = "";
+          document.getElementById("apiKey").focus();
+          setTTSStatus("err", "API key required");
+          return;
+        }
+        if (btn) btn.classList.add("speaking");
+        if (currentAudio) {
+          currentAudio.pause();
+          currentAudio = null;
+        }
+
+        const cacheKey = `${cloudVoice}:${text}`;
+        let src = audioCache[cacheKey];
+
+        if (!src) {
+          src = await getFromCache(cacheKey);
+          if (src) audioCache[cacheKey] = src;
+        }
+
+        if (!src) {
+          try {
+            const res = await fetch(
+              `https://texttospeech.googleapis.com/v1/text:synthesize?key=${cloudApiKey}`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  input: { text },
+                  voice: {
+                    languageCode: "fi-FI",
+                    name: `fi-FI-Chirp3-HD-${cloudVoice}`,
+                  },
+                  audioConfig: { audioEncoding: "MP3" },
+                }),
+              },
+            );
+            const d = await res.json();
+            if (d.error) throw new Error(d.error.message);
+            src = `data:audio/mp3;base64,${d.audioContent}`;
+            audioCache[cacheKey] = src;
+            putInCache(cacheKey, src);
+            updateCacheInfo();
+          } catch (e) {
+            setTTSStatus(
+              "err",
+              e.message.length > 50
+                ? e.message.slice(0, 50) + "..."
+                : e.message,
+            );
+            if (btn) btn.classList.remove("speaking");
+            return;
+          }
+        }
+
+        const audio = new Audio(src);
+        audio.playbackRate = ttsRate;
+        currentAudio = audio;
+        audio.onended = () => {
+          if (btn) btn.classList.remove("speaking");
+          currentAudio = null;
+        };
+        audio.onerror = () => {
+          if (btn) btn.classList.remove("speaking");
+          currentAudio = null;
+        };
+        audio.play();
+      }
+
+      function speak(text, btn) {
+        if (ttsEngine === "cloud") speakCloud(text, btn);
+        else speakBrowser(text, btn);
+      }
+
+      function setTTSStatus(type, msg) {
+        const el = document.getElementById("ttsStatus");
+        if (!el) return;
+        el.className = "tts-status " + type;
+        el.textContent = msg;
+      }
+
+      initTTS();
+
+      function renderCards(items) {
+        const el = document.getElementById("cardView");
+        if (!items.length) {
+          el.innerHTML = '<div class="empty"><p>No words found</p></div>';
+          return;
+        }
+        el.innerHTML = items
+          .map(
+            (w) => `
+    <div class="card">
+      <div class="card-header">
+        <span class="fi-word">${esc(w.fi)}</span>
+        <span>
+          <button class="speak-btn" onclick="speak('${esc(w.fi).replace(/'/g, "\\'")}',this)" title="Listen">&#9654;</button>
+          ${w.pos ? `<span class="pos">${esc(w.pos)}</span>` : ""}
+        </span>
+      </div>
+      ${w.ko_pron ? `<div class="pronunciation">${esc(w.ko_pron)}</div>` : ""}
+      <div class="meanings">
+        <span class="label">EN</span><span>${esc(w.en)}</span>
+        <span class="label">KO</span><span>${esc(w.ko)}</span>
+      </div>
+      ${w.example ? `<div class="example"><button class="speak-btn" onclick="speak('${esc(w.example).replace(/'/g, "\\'")}',this)" title="Listen" style="font-size:12px;margin-right:4px">&#9654;</button>${esc(w.example)}</div>` : ""}
+      ${w.notes ? `<div class="notes">${esc(w.notes)}</div>` : ""}
+      <div class="card-footer">
+        ${w.lesson ? `<span class="lesson-badge">L${esc(w.lesson)}</span>` : ""}
+        ${(w.tags || []).map((t) => `<span class="tag" onclick="document.getElementById('filterTag').value='${esc(t)}';render()">${esc(t)}</span>`).join("")}
+      </div>
+    </div>
+  `,
+          )
+          .join("");
+      }
+
+      function renderTable(items) {
+        const el = document.getElementById("tableView");
+        const cols = [
+          { key: "fi", label: "Suomi" },
+          { key: "ko_pron", label: "발음" },
+          { key: "en", label: "English" },
+          { key: "ko", label: "한국어" },
+          { key: "pos", label: "POS" },
+          { key: "example", label: "Example" },
+          { key: "lesson", label: "L#" },
+          { key: "tags", label: "Tags" },
+        ];
+        const arrow = (k) => (sortKey === k ? (sortAsc ? " ↑" : " ↓") : "");
+        if (!items.length) {
+          el.innerHTML = '<div class="empty"><p>No words found</p></div>';
+          return;
+        }
+        el.innerHTML = `<table>
+    <thead><tr>${cols.map((c) => `<th onclick="toggleSort('${c.key}')">${c.label}<span class="sort-arrow">${arrow(c.key)}</span></th>`).join("")}</tr></thead>
+    <tbody>${items
+      .map(
+        (w) => `<tr>
+      <td class="fi-col"><button class="speak-btn" onclick="speak('${esc(w.fi).replace(/'/g, "\\'")}',this)">&#9654;</button> ${esc(w.fi)}</td>
+      <td class="pron-col">${esc(w.ko_pron)}</td>
+      <td>${esc(w.en)}</td>
+      <td>${esc(w.ko)}</td>
+      <td>${esc(w.pos)}</td>
+      <td>${w.example ? `<button class="speak-btn" onclick="speak('${esc(w.example).replace(/'/g, "\\'")}',this)">&#9654;</button> ${esc(w.example)}` : ""}</td>
+      <td>${esc(w.lesson)}</td>
+      <td>${(w.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</td>
+    </tr>`,
+      )
+      .join("")}</tbody>
+  </table>`;
+      }
+
+      function render(pushState = true) {
+        const items = getFiltered();
+        document.getElementById("stats").textContent =
+          `${items.length} / ${data.length} words`;
+        if (currentView === "card") renderCards(items);
+        else renderTable(items);
+        if (pushState) syncURL();
+      }
+
+      function toggleSort(key) {
+        if (sortKey === key) sortAsc = !sortAsc;
+        else {
+          sortKey = key;
+          sortAsc = true;
+        }
+        render();
+      }
+
+      // View toggle
+      document.querySelectorAll(".view-toggle .btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document
+            .querySelectorAll(".view-toggle .btn")
+            .forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          currentView = btn.dataset.view;
+          document.getElementById("cardView").style.display =
+            currentView === "card" ? "" : "none";
+          document.getElementById("tableView").style.display =
+            currentView === "table" ? "" : "none";
+          render();
+        });
+      });
+
+      // Search & filter
+      document.getElementById("search").addEventListener("input", render);
+      document
+        .getElementById("filterLesson")
+        .addEventListener("change", render);
+      document.getElementById("filterPos").addEventListener("change", render);
+      document.getElementById("filterTag").addEventListener("change", render);
+
+      // Quiz
+      let quizItems = [],
+        quizIdx = 0,
+        quizRevealed = false;
+      document.getElementById("quizBtn").addEventListener("click", () => {
+        quizItems = getFiltered().sort(() => Math.random() - 0.5);
+        if (!quizItems.length) return;
+        quizIdx = 0;
+        showQuizWord();
+        document.getElementById("quizOverlay").classList.add("show");
+      });
+      document.getElementById("quizClose").addEventListener("click", () => {
+        document.getElementById("quizOverlay").classList.remove("show");
+      });
+      document.getElementById("quizReveal").addEventListener("click", () => {
+        quizRevealed = true;
+        const w = quizItems[quizIdx];
+        document.getElementById("quizAnswer").innerHTML = `
+    <div>${esc(w.en)}</div>
+    <div style="color:var(--text-dim);font-size:16px;margin-top:4px">${esc(w.ko)}</div>
+  `;
+      });
+      document.getElementById("quizNext").addEventListener("click", () => {
+        quizIdx = (quizIdx + 1) % quizItems.length;
+        showQuizWord();
+      });
+      function showQuizWord() {
+        const w = quizItems[quizIdx];
+        quizRevealed = false;
+        document.getElementById("quizProgress").textContent =
+          `${quizIdx + 1} / ${quizItems.length}`;
+        document.getElementById("quizWord").textContent = w.fi;
+        document.getElementById("quizHint").textContent = w.pos
+          ? `(${w.pos})`
+          : "";
+        document.getElementById("quizAnswer").innerHTML = "";
+        speak(w.fi, document.getElementById("quizSpeak"));
+      }
+      document.getElementById("quizSpeak").addEventListener("click", () => {
+        if (quizItems.length)
+          speak(quizItems[quizIdx].fi, document.getElementById("quizSpeak"));
+      });
+      document.addEventListener("keydown", (e) => {
+        if (!document.getElementById("quizOverlay").classList.contains("show"))
+          return;
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          if (quizRevealed) {
+            document.getElementById("quizNext").click();
+          } else {
+            document.getElementById("quizReveal").click();
+          }
+        }
+        if (e.key === "Escape") document.getElementById("quizClose").click();
+      });
+
+      // Settings panel
+      document.getElementById("settingsBtn").addEventListener("click", () => {
+        const p = document.getElementById("settingsPanel");
+        p.style.display = p.style.display === "none" ? "" : "none";
+      });
+      document.getElementById("ttsEngine").addEventListener("change", (e) => {
+        ttsEngine = e.target.value;
+        localStorage.setItem("tts_engine", ttsEngine);
+        document.getElementById("cloudSettings").style.display =
+          ttsEngine === "cloud" ? "" : "none";
+        setTTSStatus("", "");
+      });
+      document.getElementById("apiKey").addEventListener("change", (e) => {
+        cloudApiKey = e.target.value.trim();
+        localStorage.setItem("gcloud_tts_key", cloudApiKey);
+      });
+      document.getElementById("cloudVoice").addEventListener("change", (e) => {
+        cloudVoice = e.target.value;
+        localStorage.setItem("gcloud_tts_voice", cloudVoice);
+      });
+      document.getElementById("ttsRate").addEventListener("input", (e) => {
+        ttsRate = parseFloat(e.target.value);
+        localStorage.setItem("tts_rate", String(ttsRate));
+        document.getElementById("ttsRateVal").textContent =
+          ttsRate.toFixed(2) + "x";
+      });
+      document
+        .getElementById("testApiBtn")
+        .addEventListener("click", async () => {
+          const key = document.getElementById("apiKey").value.trim();
+          if (!key) {
+            setTTSStatus("err", "Enter API key first");
+            return;
+          }
+          cloudApiKey = key;
+          localStorage.setItem("gcloud_tts_key", cloudApiKey);
+          setTTSStatus("", "Testing...");
+          try {
+            const res = await fetch(
+              `https://texttospeech.googleapis.com/v1/text:synthesize?key=${cloudApiKey}`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  input: { text: "terve" },
+                  voice: {
+                    languageCode: "fi-FI",
+                    name: `fi-FI-Chirp3-HD-${cloudVoice}`,
+                  },
+                  audioConfig: { audioEncoding: "MP3" },
+                }),
+              },
+            );
+            const d = await res.json();
+            if (d.error) throw new Error(d.error.message);
+            setTTSStatus("ok", "Connected");
+            const audio = new Audio(`data:audio/mp3;base64,${d.audioContent}`);
+            audio.play();
+          } catch (e) {
+            setTTSStatus(
+              "err",
+              e.message.length > 50
+                ? e.message.slice(0, 50) + "..."
+                : e.message,
+            );
+          }
+        });
+
+      document
+        .getElementById("clearCacheBtn")
+        .addEventListener("click", async () => {
+          await clearTTSCache();
+          updateCacheInfo();
+          setTTSStatus("ok", "Cache cleared");
+        });
+
+      // Restore saved settings
+      (function restoreSettings() {
+        document.getElementById("ttsEngine").value = ttsEngine;
+        document.getElementById("cloudSettings").style.display =
+          ttsEngine === "cloud" ? "" : "none";
+        if (cloudApiKey) document.getElementById("apiKey").value = cloudApiKey;
+        document.getElementById("cloudVoice").value = cloudVoice;
+        document.getElementById("ttsRate").value = ttsRate;
+        document.getElementById("ttsRateVal").textContent =
+          ttsRate.toFixed(2) + "x";
+        updateCacheInfo();
+      })();
+
+      // URL state sync
+      function syncURL() {
+        const p = new URLSearchParams();
+        const q = document.getElementById("search").value;
+        const lesson = document.getElementById("filterLesson").value;
+        const pos = document.getElementById("filterPos").value;
+        const tag = document.getElementById("filterTag").value;
+        if (q) p.set("q", q);
+        if (lesson) p.set("lesson", lesson);
+        if (pos) p.set("pos", pos);
+        if (tag) p.set("tag", tag);
+        if (currentView !== "card") p.set("view", currentView);
+        if (sortKey !== "fi") p.set("sort", sortKey);
+        if (!sortAsc) p.set("asc", "0");
+        const qs = p.toString();
+        history.pushState(null, "", qs ? "?" + qs : window.location.pathname);
+      }
+      function restoreFromURL() {
+        const p = new URLSearchParams(window.location.search);
+        document.getElementById("search").value = p.get("q") || "";
+        document.getElementById("filterLesson").value = p.get("lesson") || "";
+        document.getElementById("filterPos").value = p.get("pos") || "";
+        document.getElementById("filterTag").value = p.get("tag") || "";
+        if (p.get("view")) {
+          currentView = p.get("view");
+          document.querySelectorAll(".view-toggle .btn").forEach((b) => {
+            b.classList.toggle("active", b.dataset.view === currentView);
+          });
+          document.getElementById("cardView").style.display =
+            currentView === "card" ? "" : "none";
+          document.getElementById("tableView").style.display =
+            currentView === "table" ? "" : "none";
+        }
+        if (p.get("sort")) sortKey = p.get("sort");
+        if (p.has("asc")) sortAsc = p.get("asc") !== "0";
+      }
+      window.addEventListener("popstate", () => {
+        restoreFromURL();
+        render(false);
+      });
+
+      // Reset
+      document.getElementById("resetBtn").addEventListener("click", () => {
+        document.getElementById("search").value = "";
+        document.getElementById("filterLesson").value = "";
+        document.getElementById("filterPos").value = "";
+        document.getElementById("filterTag").value = "";
+        sortKey = "fi";
+        sortAsc = true;
+        render();
+      });
+
+      fetch("vocabulary.json")
+        .then((r) => r.json())
+        .then((d) => {
+          data = d;
+          populateFilters();
+          restoreFromURL();
+          render(false);
+        })
+        .catch(() => {
+          document.getElementById("cardView").innerHTML =
+            '<div class="empty"><p>vocabulary.json을 불러올 수 없습니다.<br>로컬 서버로 열어주세요: <code>suomi-sanavihko serve</code></p></div>';
+        });
+    </script>
+  </body>
+</html>

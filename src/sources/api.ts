@@ -1,4 +1,4 @@
-import { config } from "./config.js";
+import { config } from "../config.js";
 
 const BASE_URL = "https://external.api.yle.fi/v1/teletext/pages";
 
@@ -48,7 +48,9 @@ export async function fetchPage(page: number): Promise<TeletextPage | null> {
   const res = await fetch(url);
   if (res.status === 404) return null;
   if (!res.ok) {
-    throw new Error(`YLE API error: ${res.status} ${res.statusText} (page ${page})`);
+    throw new Error(
+      `YLE API error: ${res.status} ${res.statusText} (page ${page})`,
+    );
   }
   return res.json() as Promise<TeletextPage>;
 }

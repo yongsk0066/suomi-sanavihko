@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn",
+    "perf": "warn"
+  },
+  "rules": {
+    "no-unused-vars": "warn",
+    "no-await-in-loop": "off",
+    "unicorn/no-new-array": "warn"
+  },
+  "ignorePatterns": ["web/", "scripts/", "tmp/"]
+}
